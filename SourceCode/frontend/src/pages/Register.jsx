@@ -26,7 +26,8 @@ export default function Register() {
     e.preventDefault();
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
     const result = validEmail ? await register(form) : { ok: false };
-    if (!result.ok) { setError(t("signup.error")); return; }
+    // Sebep biliniyorsa parantez içinde gösterilsin (ör. auth/invalid-email)
+    if (!result.ok) { setError(result.message ? `${t("signup.error")} (${result.message})` : t("signup.error")); return; }
     navigate(next || "/");
   }
 

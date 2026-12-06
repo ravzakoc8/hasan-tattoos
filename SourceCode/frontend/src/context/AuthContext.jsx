@@ -69,7 +69,14 @@ export function AuthProvider({ children }) {
     if (!email || !username || !phone || !password || password.length < 6) return { ok: false };
     registering.current = true;
     try {
-      await createUserWithEmailAndPassword(auth, email.trim(), password);
+      try {
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
+      } catch (e) {
+        // Önceki denemede Firebase hesabı açılmış ama veritabanı kaydı yarım kalmış olabilir:
+        // o zaman aynı e-posta ve şifreyle giriş yapıp kaydı tamamlıyoruz.
+        if (e.code !== "auth/email-already-in-use") throw e;
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      }
       const me = await api("/api/auth/register", {
         method: "POST",
         body: { username: username.trim(), phone: phone.trim() }
@@ -77,8 +84,9 @@ export function AuthProvider({ children }) {
       setUser(me);
       return { ok: true, user: me };
     } catch (e) {
-      // ör. bu e-postayla zaten hesap var → Firebase "auth/email-already-in-use" hatası verir
-      return { ok: false, code: e.code };
+      await signOut(auth).catch(() => {});
+      // Firebase hatası "code" taşır (ör. auth/weak-password), backend hatası "message" taşır
+      return { ok: false, code: e.code, message: e.code || e.message };
     } finally {
       registering.current = false;
     }
