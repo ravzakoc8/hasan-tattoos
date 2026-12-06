@@ -1,0 +1,267 @@
+/* =====================================================================
+   ANA SAYFA ve GİRİŞ/KAYIT STİLLERİ (senin Figma tasarımın)
+   ---------------------------------------------------------------------
+   ÖLÇÜ MANTIĞI:
+   Figma'daki frame'lerin genişliği 121 px. Bu yüzden "--u" adında bir
+   birim tanımladık: 1u = ekran genişliği / 121.
+   Figma'da 3 px olan yazı burada calc(3 * var(--u)) oluyor. Böylece
+   masaüstünde tasarımın oranı her ekran genişliğinde birebir korunuyor.
+   992 px'in altında (telefon/tablet) en alttaki @media kuralları
+   devreye giriyor: bölümler alt alta diziliyor, yazılar okunur boyutta.
+
+   Sipariş ve admin sayfaları bu dosyayı değil, MUI temasını (theme.js)
+   ve bileşenlerin "sx" özelliğini kullanıyor.
+   ===================================================================== */
+
+:root {
+  --u: calc(100vw / 121);
+  --script: 'Italianno', cursive;
+  --serif: 'Cormorant Garamond', serif;
+  --pink: rgba(236, 204, 206, 0.85);
+  --panel: #351019;
+  --bubble-in: #702337;
+  --bubble-out: #a34a50;
+  --red: #b90808;
+}
+
+html { scroll-behavior: smooth; }        /* menüye tıklayınca yumuşak kayma */
+body { font-weight: 700; }
+img { display: block; }
+
+.script { font-family: var(--script); font-weight: 400; line-height: 1; color: #fff; margin: 0; }
+.home section { position: relative; width: 100%; overflow: hidden; }
+
+/* Admin'e özel beyaz yuvarlak butonlar (kalem, artı) */
+.round-btn {
+  position: absolute !important; z-index: 3;
+  width: calc(5 * var(--u)); height: calc(5 * var(--u));
+  min-width: 44px; min-height: 44px;
+  right: calc(3 * var(--u)); bottom: calc(2 * var(--u));
+  background: #fff !important; color: #0a0a0a !important;
+}
+
+/* ============ 1) HERO ============ */
+.hero {
+  height: calc(61 * var(--u));
+  background: url("/img/hero.jpg") center 48% / cover no-repeat, #3a1119;
+}
+.hero::before { content: ""; position: absolute; inset: 0; background: rgba(100, 28, 43, 0.4); }
+.site-nav {
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
+  padding: calc(1.5 * var(--u)) calc(2 * var(--u)) 0 calc(2 * var(--u));
+}
+.site-nav .links { display: flex; align-items: center; gap: calc(3 * var(--u)); }
+.site-nav .links a { color: #fff; text-decoration: none; font-size: calc(3 * var(--u)); line-height: 1.2; }
+.site-nav .links a:hover { color: var(--pink); }
+.book-now {
+  background: #fff; color: #0a0a0a !important; padding: 0 calc(1 * var(--u));
+  font-size: calc(3 * var(--u)); line-height: 1.25; border: 0; font-family: var(--serif); font-weight: 700; cursor: pointer;
+}
+.hero-content { position: relative; z-index: 2; margin: calc(9 * var(--u)) 0 0 calc(4 * var(--u)); width: calc(77 * var(--u)); }
+.hero-title { font-size: calc(10 * var(--u)); }
+.hero-text { margin: calc(2 * var(--u)) 0 0 calc(3 * var(--u)); font-size: calc(3 * var(--u)); line-height: 1.2; color: var(--pink); }
+
+/* ============ 2-3) MY WORK + FLASH DESIGNS (yan yana resim şeridi) ============ */
+.strip-section { height: calc(61 * var(--u)); }
+.work-section { background: #48121b; }
+.flash-section { background: #000; }
+.section-title { text-align: center; font-size: calc(8 * var(--u)); padding-top: calc(10 * var(--u)); }
+.flash-section .section-title { padding-top: calc(7 * var(--u)); }
+
+.photo-strip {
+  display: flex; gap: calc(3 * var(--u)); margin-top: calc(1.5 * var(--u));
+  margin-left: calc(-7 * var(--u));              /* Figma'da ilk resim soldan taşıyor */
+  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.photo-strip::-webkit-scrollbar { display: none; }
+.flash-section .photo-strip { margin: calc(4 * var(--u)) 0 0 calc(4 * var(--u)); }
+
+.strip-item { position: relative; flex: none; height: calc(29 * var(--u)); scroll-snap-align: start; background: #2a0b11; }
+.strip-item img { width: 100%; height: 100%; object-fit: cover; }
+.w21 { width: calc(21 * var(--u)); } .w22 { width: calc(22 * var(--u)); } .w25 { width: calc(25 * var(--u)); }
+.w28 { width: calc(28 * var(--u)); } .w30 { width: calc(30 * var(--u)); }
+
+/* Flash kartı: görsel + altında isim, stok ve "soru sor" */
+.flash-item { height: auto; background: transparent; }
+.flash-item .thumb { height: calc(26 * var(--u)); background: #f1e8e2; cursor: pointer; overflow: hidden; }
+.flash-item .thumb img { transition: transform .25s; }
+.flash-item .thumb:hover img { transform: scale(1.04); }
+.flash-item.sold .thumb img { opacity: .4; }
+.flash-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: calc(.8 * var(--u)); font-size: calc(2.2 * var(--u)); }
+.flash-meta small { color: var(--pink); font-size: calc(1.8 * var(--u)); white-space: nowrap; }
+.ask-link {
+  background: none; border: 0; padding: 0; margin-top: calc(.4 * var(--u)); cursor: pointer;
+  color: #fff; font-family: var(--serif); font-weight: 700; font-size: calc(1.8 * var(--u));
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.badge-corner {
+  position: absolute; top: calc(1 * var(--u)); right: calc(1 * var(--u));
+  background: #000; color: #fff; border-radius: 999px; text-transform: uppercase; letter-spacing: .08em;
+  font-size: calc(1.5 * var(--u)); padding: calc(.3 * var(--u)) calc(1.2 * var(--u));
+}
+.remove-btn {
+  position: absolute !important; top: calc(1 * var(--u)); right: calc(1 * var(--u));
+  background: rgba(0,0,0,.65) !important; color: #fff !important;
+}
+
+/* ============ 4) CONVERSATION ============ */
+.chat-section { height: calc(61 * var(--u)); }
+.chat-bg { position: absolute; inset: 0; background: url("/img/chat-bg.jpg") center / cover no-repeat; opacity: .5; }
+.chat-section::after { content: ""; position: absolute; inset: 0; background: rgba(2, 0, 0, .56); }
+.chat-layout {
+  position: relative; z-index: 2; height: 100%; display: flex; justify-content: space-between; align-items: flex-start;
+  padding: calc(5 * var(--u)) calc(5 * var(--u)) 0 calc(6 * var(--u));
+}
+.chat-layout.admin { justify-content: flex-start; gap: calc(4 * var(--u)); padding-left: calc(11 * var(--u)); }
+.chat-intro { width: calc(46 * var(--u)); }
+.chat-title { font-size: calc(7 * var(--u)); line-height: .85; }
+.chat-text { margin-top: calc(4 * var(--u)); font-size: calc(3 * var(--u)); line-height: 1.2; color: #d1dce8; }
+
+.chat-box {
+  background: var(--panel); border: 1px solid #fff; border-radius: calc(3 * var(--u));
+  height: calc(51 * var(--u)); display: flex; flex-direction: column; overflow: hidden;
+}
+.chat-box.conversation { width: calc(59 * var(--u)); }
+.chat-box.inbox { width: calc(42 * var(--u)); }
+.chat-head {
+  display: flex; align-items: center; gap: calc(1 * var(--u));
+  margin: calc(1 * var(--u)) calc(2 * var(--u)) 0; padding-bottom: calc(1 * var(--u));
+  border-bottom: 1px solid rgba(255,255,255,.6); font-size: calc(2.5 * var(--u));
+}
+.inbox .chat-head { font-weight: 400; font-size: calc(3 * var(--u)); margin: calc(2 * var(--u)) calc(3 * var(--u)) 0; }
+.avatar { width: calc(4 * var(--u)); height: calc(4 * var(--u)); border-radius: 50%; object-fit: cover; }
+.avatar-letter {
+  width: calc(4.5 * var(--u)); height: calc(4.5 * var(--u)); border-radius: 50%; flex: none;
+  background: var(--red); color: #fff; font-weight: 400; display: inline-flex; align-items: center; justify-content: center;
+  font-size: calc(3 * var(--u));
+}
+.messages {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: calc(1.6 * var(--u));
+  padding: calc(2 * var(--u)); font-weight: 400; font-size: calc(2.2 * var(--u));
+}
+.messages .empty { margin: auto; color: var(--pink); }
+.bubble { max-width: 75%; padding: calc(1 * var(--u)) calc(1.6 * var(--u)); border-radius: calc(2 * var(--u)); }
+.bubble.in { background: var(--bubble-in); align-self: flex-start; }
+.bubble.out { background: var(--bubble-out); align-self: flex-end; }
+.bubble .about { display: block; font-size: .8em; color: var(--pink); margin-bottom: 2px; }
+.chat-input { display: flex; align-items: center; gap: calc(1 * var(--u)); margin: 0 calc(1 * var(--u)) calc(1 * var(--u)); }
+.chat-input input {
+  flex: 1; height: calc(6 * var(--u)); border-radius: 999px; border: 1px solid rgba(255,255,255,.4);
+  background: transparent; color: #fff; padding: 0 calc(2 * var(--u)); font-family: var(--serif); font-size: calc(2.2 * var(--u));
+}
+.chat-input input:focus { outline: 1px solid #fff; }
+
+.inbox-list { list-style: none; margin: calc(1 * var(--u)) 0 0; padding: 0; overflow-y: auto; }
+.inbox-row {
+  width: 100%; display: flex; align-items: center; gap: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(3 * var(--u));
+  background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,.6); color: #fff; text-align: left;
+  font-family: var(--serif); font-weight: 400; cursor: pointer;
+}
+.inbox-row.active { background: rgba(171, 24, 24, .35); }
+.inbox-row .avatar-letter { width: calc(5 * var(--u)); height: calc(5 * var(--u)); font-size: calc(4 * var(--u)); }
+.inbox-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.inbox-name { font-size: calc(3 * var(--u)); line-height: 1.1; }
+.inbox-text small { font-size: calc(2 * var(--u)); color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unread-dot { width: calc(2.4 * var(--u)); height: calc(2.4 * var(--u)); border-radius: 50%; background: var(--red); flex: none; }
+
+/* ============ 5) ABOUT + GET IN TOUCH ============ */
+.about-section { height: calc(61 * var(--u)); background: url("/img/about-bg.jpg") center top / cover no-repeat, #4a1622; }
+.about-inner { display: flex; justify-content: space-between; padding: calc(3 * var(--u)) calc(16 * var(--u)) 0 calc(25 * var(--u)); }
+.about-text { width: calc(55 * var(--u)); }
+.about-title { font-size: calc(6 * var(--u)); line-height: .85; }
+.about-text p { margin-top: calc(3 * var(--u)); font-family: 'DM Sans', sans-serif; font-weight: 400; font-size: calc(2 * var(--u)); line-height: 1.3; }
+.artist-photo { width: calc(16 * var(--u)); height: calc(29 * var(--u)); object-fit: cover; margin-top: calc(4 * var(--u)); }
+.touch-title { display: flex; align-items: center; justify-content: center; gap: calc(3 * var(--u)); margin-top: calc(2 * var(--u)); font-size: calc(4 * var(--u)); }
+.touch-title .line { width: calc(20 * var(--u)); height: 1px; background: #fff; }
+.contact-bar {
+  margin: calc(2 * var(--u)) auto 0; width: calc(88 * var(--u)); height: calc(9 * var(--u));
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #a94758; border-radius: calc(2 * var(--u));
+  background: linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.2)), rgba(118, 43, 60, .4);
+}
+.contact-bar > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(.4 * var(--u)); font-weight: 400; font-size: calc(2 * var(--u)); }
+.contact-bar > div + div { border-left: 1px solid rgba(255,255,255,.6); margin: calc(1 * var(--u)) 0; }
+.contact-bar svg { font-size: calc(2.8 * var(--u)) !important; }
+.footer-line { text-align: center; color: #a3a3a3; font-size: calc(4 * var(--u)); margin-top: calc(2 * var(--u)); }
+
+/* ============ GİRİŞ / KAYIT (Figma: Frame 21 / 22) ============ */
+.auth-page {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; padding: 24px;
+  background: url("/img/auth-bg.jpg") center / cover no-repeat, #5f1f30;
+}
+.auth-box {
+  width: calc(50 * var(--u)); background: rgba(95, 31, 48, .7); border-radius: calc(10 * var(--u));
+  padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u)); display: flex; flex-direction: column; align-items: center;
+}
+.auth-title { font-family: var(--serif); font-weight: 700; font-size: calc(6 * var(--u)); margin: 0 0 calc(3 * var(--u)); }
+.auth-box input {
+  width: 100%; height: calc(6 * var(--u)); margin-bottom: calc(2 * var(--u)); background: #000; color: #fff; border: 0;
+  border-radius: calc(2 * var(--u)); padding: 0 calc(2 * var(--u)); font-family: var(--serif); font-weight: 700; font-size: calc(2 * var(--u));
+}
+.auth-box input::placeholder { color: #a3a3a3; }
+.auth-box input:focus { outline: 1px solid #fff; }
+.auth-submit {
+  width: calc(20 * var(--u)); height: calc(4 * var(--u)); margin-top: calc(1 * var(--u)); background: #000; color: #fff; border: 0;
+  border-radius: calc(2 * var(--u)); font-family: var(--serif); font-weight: 700; font-size: calc(2 * var(--u)); cursor: pointer;
+}
+.auth-switch { margin: calc(2 * var(--u)) 0 0; color: #ccc; font-size: calc(2 * var(--u)); }
+.auth-switch a { color: #ccc; }
+.auth-switch a:hover { color: #fff; }
+.auth-error { color: #ffb3b3; font-size: calc(1.8 * var(--u)); margin: 0 0 calc(1 * var(--u)); }
+.auth-corner { position: absolute; top: 20px; z-index: 1; color: #fff; text-decoration: none; font-size: 18px; }
+
+/* ============ TELEFON / TABLET (992 px altı) ============ */
+@media (max-width: 991.98px) {
+  :root { --u: 4px; }
+  .site-nav { padding: 12px 16px 0; }
+  .site-nav .links { display: none; }               /* telefonda menü ☰ butonuyla açılan çekmecede */
+  .book-now { font-size: 18px; padding: 2px 14px; border-radius: 999px; }
+  .hero { height: auto; min-height: 88vh; }
+  .hero-content { width: auto; margin: 22vh 22px 40px; }
+  .hero-title { font-size: 64px; }
+  .hero-text { margin-left: 0; font-size: 20px; }
+
+  .strip-section { height: auto; padding-bottom: 80px; }
+  .section-title, .flash-section .section-title { font-size: 56px; padding-top: 40px; }
+  .photo-strip, .flash-section .photo-strip { margin: 20px 0 0; padding: 0 18px; gap: 12px; }
+  .strip-item { height: 240px; }
+  .flash-item { height: auto; }
+  .flash-item .thumb { height: 220px; }
+  .w21, .w22, .w25, .w28, .w30 { width: 72vw; max-width: 300px; }
+  .flash-meta { font-size: 18px; } .flash-meta small, .ask-link { font-size: 15px; }
+  .badge-corner { font-size: 12px; padding: 3px 10px; top: 10px; right: 10px; }
+  .round-btn { right: 16px; bottom: 16px; }
+
+  .chat-section { height: auto; }
+  .chat-layout, .chat-layout.admin { flex-direction: column; gap: 24px; padding: 40px 18px; }
+  .chat-intro, .chat-box.conversation, .chat-box.inbox { width: 100%; }
+  .chat-title { font-size: 52px; } .chat-text { font-size: 19px; }
+  .chat-box { border-radius: 22px; } .chat-box.conversation { height: 440px; } .chat-box.inbox { height: auto; max-height: 300px; }
+  .chat-head, .inbox .chat-head { font-size: 18px; margin: 12px 16px 0; padding-bottom: 10px; gap: 10px; }
+  .avatar { width: 32px; height: 32px; }
+  .avatar-letter, .inbox-row .avatar-letter { width: 34px; height: 34px; font-size: 20px; }
+  .messages { font-size: 17px; gap: 12px; padding: 16px; }
+  .bubble { border-radius: 14px; padding: 8px 12px; }
+  .chat-input { margin: 0 10px 12px; gap: 8px; } .chat-input input { height: 46px; font-size: 17px; padding: 0 16px; }
+  .inbox-row { padding: 12px 16px; gap: 12px; } .inbox-name { font-size: 19px; } .inbox-text small { font-size: 15px; }
+  .unread-dot { width: 12px; height: 12px; }
+
+  .about-section { height: auto; padding-bottom: 80px; }
+  .about-inner { flex-direction: column-reverse; align-items: flex-start; gap: 24px; padding: 40px 22px 0; }
+  .about-text { width: 100%; } .about-title { font-size: 52px; } .about-text p { font-size: 16px; line-height: 1.5; }
+  .artist-photo { width: 160px; height: 250px; margin: 0; }
+  .touch-title { font-size: 34px; margin-top: 32px; gap: 14px; } .touch-title .line { width: 60px; }
+  .contact-bar { width: auto; height: auto; margin: 16px 22px 0; grid-template-columns: 1fr 1fr; border-radius: 16px; }
+  .contact-bar > div { padding: 14px 8px; font-size: 15px; gap: 4px; }
+  .contact-bar > div + div { border-left: 0; margin: 0; }
+  .contact-bar > div:nth-child(even) { border-left: 1px solid rgba(255,255,255,.4); }
+  .contact-bar > div:nth-child(n+3) { border-top: 1px solid rgba(255,255,255,.4); }
+  .contact-bar svg { font-size: 22px !important; }
+  .footer-line { font-size: 34px; margin-top: 20px; }
+
+  .auth-box { width: 100%; max-width: 420px; border-radius: 24px; padding: 32px 24px 24px; }
+  .auth-title { font-size: 40px; margin-bottom: 20px; }
+  .auth-box input { height: 52px; font-size: 18px; margin-bottom: 12px; border-radius: 12px; padding: 0 16px; }
+  .auth-submit { width: 160px; height: 46px; font-size: 18px; border-radius: 12px; }
+  .auth-switch { font-size: 16px; margin-top: 16px; } .auth-error { font-size: 15px; }
+}

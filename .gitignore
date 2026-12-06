@@ -1,0 +1,24 @@
+# Git'in yüklemeyeceği dosya ve klasörler
+
+# --- Frontend (React) ---
+node_modules/
+dist/
+*.log
+
+# --- Backend (Spring Boot) ---
+target/
+build/
+.gradle/
+*.class
+
+# --- Gizli bilgiler: şifreler, anahtarlar (GitHub'a ASLA yüklenmemeli) ---
+.env
+.env.local
+*firebase-adminsdk*.json
+serviceAccountKey.json
+
+# --- Editör ve işletim sistemi dosyaları ---
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
