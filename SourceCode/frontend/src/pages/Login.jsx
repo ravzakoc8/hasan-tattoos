@@ -21,10 +21,12 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function handleSubmit(e) {
+  // async: Firebase'in ve backend'in cevabını bekliyoruz (await)
+  async function handleSubmit(e) {
     e.preventDefault();
-    const result = login(email, password);
-    if (!result.ok) { setError(t("login.error")); return; }
+    const result = await login(email, password);
+    // Şifre yanlışsa normal hata yazısı; backend'e ulaşılamadıysa sebebi de yazılsın
+    if (!result.ok) { setError(result.message ? `${t("login.error")} (${result.message})` : t("login.error")); return; }
     if (result.user.role === "admin") navigate(next?.startsWith("/admin") ? next : "/admin/orders");
     else navigate(next || "/");
   }

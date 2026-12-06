@@ -21,10 +21,11 @@ export default function Register() {
   const [error, setError] = useState("");
   const change = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
-  function handleSubmit(e) {
+  // async: Firebase'in ve backend'in cevabını bekliyoruz (await)
+  async function handleSubmit(e) {
     e.preventDefault();
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email);
-    const result = validEmail ? register(form) : { ok: false };
+    const result = validEmail ? await register(form) : { ok: false };
     if (!result.ok) { setError(t("signup.error")); return; }
     navigate(next || "/");
   }

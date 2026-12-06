@@ -1,5 +1,7 @@
 package com.hasantattoos.backend.service;
 
+import java.util.Locale;   // Türkçe Windows'ta "ADMIN" → "admın" olmasın diye
+
 import com.hasantattoos.backend.dto.RegisterRequest;
 import com.hasantattoos.backend.dto.UserResponse;
 import com.hasantattoos.backend.entity.AppUser;
@@ -65,6 +67,6 @@ public class UserService {
     }
 
     public static UserResponse toResponse(AppUser u) {
-        return new UserResponse(u.getId(), u.getEmail(), u.getUsername(), u.getPhone(), u.getRole().name().toLowerCase());
+        return new UserResponse(u.getId(), u.getEmail(), u.getUsername(), u.getPhone(), u.getRole().name().toLowerCase(Locale.ROOT));
     }
 }

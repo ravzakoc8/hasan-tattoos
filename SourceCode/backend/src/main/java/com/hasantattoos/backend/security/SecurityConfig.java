@@ -2,6 +2,8 @@ package com.hasantattoos.backend.security;
 
 import com.hasantattoos.backend.repository.AppUserRepository;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,6 +35,8 @@ import java.util.List;
 @Configuration
 public class SecurityConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
     @Value("${app.cors-origins}")
     private String corsOrigins;
 
@@ -55,8 +59,14 @@ public class SecurityConfig {
                 .anyRequest().authenticated())
             // Giriş yapmamışsa 401, yetkisi yoksa 403 döndür
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED))
-                .accessDeniedHandler((req, res, ex) -> res.sendError(HttpServletResponse.SC_FORBIDDEN)))
+                .authenticationEntryPoint((req, res, ex) -> {
+                    log.warn("401 Unauthorized: {} {}", req.getMethod(), req.getRequestURI());
+                    res.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                })
+                .accessDeniedHandler((req, res, ex) -> {
+                    log.warn("403 Forbidden: {} {}", req.getMethod(), req.getRequestURI());
+                    res.sendError(HttpServletResponse.SC_FORBIDDEN);
+                }))
             // Firebase filtresini Spring'in kendi giriş filtresinden önce çalıştır
             .addFilterBefore(new FirebaseAuthFilter(verifier, userRepository), UsernamePasswordAuthenticationFilter.class);
 
@@ -67,7 +77,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(Arrays.stream(corsOrigins.split(",")).map(String::trim).toList());
+        // "Pattern" kullanıyoruz: http://localhost:* yazınca 5173, 5174... hepsine izin verilir
+        config.setAllowedOriginPatterns(Arrays.stream(corsOrigins.split(",")).map(String::trim).toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

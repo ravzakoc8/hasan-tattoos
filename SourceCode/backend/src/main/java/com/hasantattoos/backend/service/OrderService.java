@@ -1,5 +1,7 @@
 package com.hasantattoos.backend.service;
 
+import java.util.Locale;   // Türkçe Windows'ta "ADMIN" → "admın" olmasın diye
+
 import com.hasantattoos.backend.dto.*;
 import com.hasantattoos.backend.entity.AppUser;
 import com.hasantattoos.backend.entity.FlashDesign;
@@ -160,7 +162,7 @@ public class OrderService {
 
     private void requireStatus(TattooOrder order, OrderStatus expected) {
         if (order.getStatus() != expected) {
-            throw new BadRequestException("Order is " + order.getStatus().name().toLowerCase() + ", expected " + expected.name().toLowerCase());
+            throw new BadRequestException("Order is " + order.getStatus().name().toLowerCase(Locale.ROOT) + ", expected " + expected.name().toLowerCase(Locale.ROOT));
         }
     }
 
@@ -176,6 +178,6 @@ public class OrderService {
                 o.getFlash() == null ? null : o.getFlash().getId(),
                 o.getDesign(), o.getIdea(), o.getRefImage(), o.getSize(), o.getPlacement(), o.getStyle(),
                 o.getPreferredDate(), o.getNotes(), o.getPrice(), o.getPriceNote(),
-                o.getStatus().name().toLowerCase(), appt, o.getCancelReason(), o.getCreatedAt());
+                o.getStatus().name().toLowerCase(Locale.ROOT), appt, o.getCancelReason(), o.getCreatedAt());
     }
 }

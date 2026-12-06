@@ -67,6 +67,8 @@ public class FirebaseTokenVerifier {
             FirebaseToken token = firebaseAuth.verifyIdToken(idToken);
             return Optional.of(new FirebasePrincipal(token.getUid(), token.getEmail()));
         } catch (Exception e) {
+            // Neden reddedildiğini terminale yaz (ör. süresi dolmuş, yanlış proje, saat farkı)
+            log.warn("Token rejected: {}", e.getMessage());
             return Optional.empty();       // sahte ya da süresi dolmuş token
         }
     }

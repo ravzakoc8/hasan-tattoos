@@ -1,65 +1,97 @@
 /* =====================================================================
-   GİRİŞ DURUMU (AuthContext) — GEÇİCİ SÜRÜM
+   GİRİŞ DURUMU (AuthContext)
    ---------------------------------------------------------------------
    Kim giriş yaptı, rolü ne (customer / admin)? Bu bilgi bütün sayfalarda
    lazım olduğu için Context ile paylaşıyoruz.
 
-   ŞU AN: Bilgiler tarayıcının localStorage'ında tutuluyor, şifre kontrol
-   edilmiyor. localStorage tarayıcı kapansa da silinmediği için "aynı
-   cihazdan giren hep hatırlanır" kuralı sağlanıyor.
+   Nasıl çalışıyor?
+   1) Şifre kontrolünü Firebase Authentication yapar.
+   2) Giriş başarılıysa backend'e GET /api/auth/me isteği atılır.
+      Backend Firebase token'ını doğrular ve kişinin bilgilerini
+      (kullanıcı adı, telefon, rol) PostgreSQL'den döndürür.
+   3) Kayıtta önce Firebase'de hesap açılır, sonra kullanıcı adı ve
+      telefon POST /api/auth/register ile veritabanına kaydedilir.
 
-   BACKEND ADIMINDA: login() ve register() Firebase Authentication'a
-   bağlanacak. Firebase şifreyi kontrol edip bir token verecek, Spring Boot
-   da her istekte bu token'a bakıp kişinin müşteri mi admin mi olduğunu
-   anlayacak. Sayfalar yine aynı useAuth() fonksiyonunu kullanacak.
+   Firebase oturumu tarayıcıda sakladığı için aynı cihazdan giren kişi
+   hatırlanır ("beni hatırla" kuralı).
    ===================================================================== */
-import { createContext, useContext, useState } from "react";
-
-// Admin hesabı ileride veritabanında tanımlı olacak; şimdilik test için bu e-posta
-export const DEMO_ADMIN_EMAIL = "admin@hasantattoos.com";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut
+} from "firebase/auth";
+import { auth } from "../firebase.js";
+import { api } from "../api.js";
 
 const AuthContext = createContext(null);
 
-function readSaved() {
-  try { return JSON.parse(localStorage.getItem("session")); } catch { return null; }
-}
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(readSaved);   // { email, username, phone, role }
+  const [user, setUser] = useState(null);      // { id, email, username, phone, role }
+  const [ready, setReady] = useState(false);   // Firebase oturumu kontrol edildi mi?
+  // Kayıt sırasında Firebase "giriş yapıldı" der ama veritabanı kaydı henüz yoktur;
+  // o arada /me isteği atılmasın diye bu bayrağı kullanıyoruz.
+  const registering = useRef(false);
 
-  function save(u) {
-    localStorage.setItem("session", JSON.stringify(u));
-    setUser(u);
-  }
+  // Sayfa açılınca ve giriş/çıkış olunca Firebase bize haber verir
+  useEffect(() => {
+    return onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) { setUser(null); setReady(true); return; }
+      if (registering.current) return;
+      try {
+        setUser(await api("/api/auth/me"));
+      } catch {
+        // Backend kapalıysa ya da kayıt yarım kaldıysa giriş yapılmamış say
+        setUser(null);
+      }
+      setReady(true);
+    });
+  }, []);
 
-  // Giriş: admin e-postasıysa admin, değilse müşteri
-  function login(email, password) {
+  // Giriş: e-posta + şifre
+  async function login(email, password) {
     if (!email || !password) return { ok: false };
-    const isAdmin = email.trim().toLowerCase() === DEMO_ADMIN_EMAIL;
-    // Daha önce bu e-postayla kayıt olunduysa kullanıcı adı ve telefonu oradan al
-    const known = JSON.parse(localStorage.getItem("users") || "{}")[email.trim().toLowerCase()];
-    const u = known && !isAdmin
-      ? known
-      : { email: email.trim(), username: isAdmin ? "hasan" : email.split("@")[0], role: isAdmin ? "admin" : "customer" };
-    save(u);
-    return { ok: true, user: u };
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const me = await api("/api/auth/me");
+      setUser(me);
+      return { ok: true, user: me };
+    } catch (e) {
+      await signOut(auth).catch(() => {});
+      // Firebase hatası (ör. yanlış şifre) "code" taşır; backend hatası "status" taşır
+      return { ok: false, code: e.code, message: e.code ? null : e.message };
+    }
   }
 
-  // Kayıt: sadece müşteri olunabilir (admin hesabı önceden tanımlı)
-  function register({ email, username, password, phone }) {
+  // Kayıt: sadece müşteri olunabilir (admin hesabı Firebase'de önceden açıldı)
+  async function register({ email, username, password, phone }) {
     if (!email || !username || !phone || !password || password.length < 6) return { ok: false };
-    const u = { email: email.trim(), username: username.trim(), phone: phone.trim(), role: "customer" };
-    const users = JSON.parse(localStorage.getItem("users") || "{}");
-    users[u.email.toLowerCase()] = u;
-    localStorage.setItem("users", JSON.stringify(users));
-    save(u);
-    return { ok: true, user: u };
+    registering.current = true;
+    try {
+      await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const me = await api("/api/auth/register", {
+        method: "POST",
+        body: { username: username.trim(), phone: phone.trim() }
+      });
+      setUser(me);
+      return { ok: true, user: me };
+    } catch (e) {
+      // ör. bu e-postayla zaten hesap var → Firebase "auth/email-already-in-use" hatası verir
+      return { ok: false, code: e.code };
+    } finally {
+      registering.current = false;
+    }
   }
 
-  function logout() {
-    localStorage.removeItem("session");
+  async function logout() {
+    await signOut(auth);
     setUser(null);
   }
+
+  // Firebase oturumu kontrol edilene kadar sayfayı gösterme; yoksa giriş
+  // yapmış kişi bir an için login sayfasına yönlendirilirdi.
+  if (!ready) return null;
 
   return (
     <AuthContext.Provider value={{ user, login, register, logout }}>

@@ -46,7 +46,8 @@ export default function Order() {
     setRefImages(await Promise.all(files.map(shrinkImage)));
   }
 
-  function handleSubmit(e) {
+  // async: siparişin backend'e kaydedilmesini bekliyoruz (await)
+  async function handleSubmit(e) {
     e.preventDefault();
     // Doğrulama: tasarım seçilmeli, ad ve telefon dolu olmalı
     if ((mode === "flash" && (!flash || flash.stock === 0)) || (mode === "custom" && !form.idea.trim() && !refImages.length)) {
@@ -54,14 +55,18 @@ export default function Order() {
     }
     if (!form.name.trim() || !form.phone.trim()) { setError(t("order.errorPhone")); return; }
 
-    createOrder({
-      customer: form.name.trim(), email: user.email, phone: form.phone.trim(),
-      type: mode, flashId: mode === "flash" ? flash.id : null,
-      design: mode === "flash" ? flash.name : (form.idea.trim().slice(0, 40) || t("order.custom")),
-      idea: form.idea.trim(), refImage: refImages[0] || null,
-      size: form.size, placement: form.placement, style: form.style, date: form.date, notes: form.notes.trim()
-    });
-    navigate("/my-orders?sent=1");
+    try {
+      await createOrder({
+        customer: form.name.trim(), email: user.email, phone: form.phone.trim(),
+        type: mode, flashId: mode === "flash" ? flash.id : null,
+        design: mode === "flash" ? flash.name : (form.idea.trim().slice(0, 40) || t("order.custom")),
+        idea: form.idea.trim(), refImage: refImages[0] || null,
+        size: form.size, placement: form.placement, style: form.style, date: form.date, notes: form.notes.trim()
+      });
+      navigate("/my-orders?sent=1");
+    } catch (err) {
+      setError(err.message);     // ör. "Sold out" — backend'in mesajı
+    }
   }
 
   return (

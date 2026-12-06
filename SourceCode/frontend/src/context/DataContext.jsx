@@ -1,5 +1,5 @@
 /* =====================================================================
-   VERİ KATMANI (DataContext) — GEÇİCİ SÜRÜM
+   VERİ KATMANI (DataContext)
    ---------------------------------------------------------------------
    Sitedeki bütün veriler burada:
      flashes  → flash tasarımlar (ÜRÜNLER) ve stok adetleri
@@ -8,14 +8,15 @@
      work     → My Work fotoğrafları
      content  → admin'in düzenlediği yazılar (başlık, About...)
 
-   Veriler React state'inde tutuluyor; her değişiklikte localStorage'a da
-   yazılıyor. Böylece aynı tarayıcıda müşteri olarak sipariş verip admin
-   olarak girersen siparişi görebiliyorsun.
+   Veriler Spring Boot API'sinden geliyor, PostgreSQL'de tutuluyor.
+   Sayfalar sadece buradaki fonksiyonları (createOrder, changeStock,
+   sendMessage...) çağırıyor; backend'e nasıl istek atıldığını bilmiyor.
 
-   BACKEND ADIMINDA: Bu dosyadaki fonksiyonlar (createOrder, changeStock,
-   sendMessage...) Spring Boot API'sine istek atacak şekilde değişecek;
-   veriler PostgreSQL'de tutulacak. Sayfalar aynı fonksiyonları
-   çağırmaya devam edeceği için sayfa kodları değişmeyecek.
+   Herkese açık veriler (ürünler, My Work, yazılar) sayfa açılınca gelir.
+   Siparişler ve mesajlar giriş yapan kişiye göre gelir:
+     müşteri → sadece kendi siparişleri ve kendi konuşması
+     admin   → bütün siparişler ve bütün konuşmalar
+   Yeni mesaj ve siparişler için 15 saniyede bir yeniden sorulur.
 
    SİPARİŞ DURUMLARI:
      waiting    → müşteri gönderdi, admin fiyat bekliyor
@@ -26,123 +27,200 @@
      cancelled  → reddedildi ya da anlaşılamadı
    ===================================================================== */
 import { createContext, useContext, useEffect, useState } from "react";
+import { api } from "../api.js";
+import { useAuth } from "./AuthContext.jsx";
 
-// ---------- Başlangıç (örnek) verileri ----------
-const DEMO_FLASHES = [
-  { id: 1, name: "Crescent Moon", img: "/img/flash-1.jpg", stock: 3, added: "2026-11-12" },
-  { id: 2, name: "Single Rose",   img: "/img/flash-2.jpg", stock: 1, added: "2026-11-12" },
-  { id: 3, name: "Dagger",        img: "/img/flash-3.jpg", stock: 0, added: "2026-11-02" },
-  { id: 4, name: "Rose Stem",     img: "/img/flash-4.jpg", stock: 2, added: "2026-10-28" },
-  { id: 5, name: "Old Blade",     img: "/img/flash-5.jpg", stock: 5, added: "2026-10-20" }
-];
+const REFRESH_MS = 15000;
 
-const DEMO_WORK = [1, 2, 3, 4, 5].map((n) => ({ id: n, src: `/img/work-${n}.jpg` }));
+// Backend saati "14:00:00" gönderiyor; ekranda "14:00" görünsün
+function fixOrder(o) {
+  return o.appt ? { ...o, appt: { ...o.appt, time: o.appt.time?.slice(0, 5) } } : o;
+}
 
-const DEMO_ORDERS = [
-  { id: 1044, customer: "Elif A.", email: "elif@example.com", phone: "05XX XXX XX XX", type: "flash", flashId: 1, design: "Crescent Moon", size: "small", placement: "wrist", style: "bw", date: "2026-12-12", notes: "My first tattoo.", status: "waiting", createdAt: "2026-12-06T10:05" },
-  { id: 1043, customer: "Mert K.", email: "mert@example.com", phone: "05XX XXX XX XX", type: "custom", design: "Compass with coordinates", size: "medium", placement: "forearm", style: "bw", date: "", notes: "Coordinates of my hometown under it.", status: "waiting", createdAt: "2026-12-06T08:40" },
-  { id: 1042, customer: "Selin T.", email: "selin@example.com", phone: "05XX XXX XX XX", type: "flash", flashId: 4, design: "Rose Stem", size: "medium", placement: "upper_arm", style: "bw", date: "2026-12-15", notes: "", price: 2500, priceNote: "About 2 hours.", status: "whatsapp", createdAt: "2026-12-04T19:12" },
-  { id: 1039, customer: "Burak S.", email: "burak@example.com", phone: "05XX XXX XX XX", type: "custom", design: "Script on ribs", size: "small", placement: "chest", style: "bw", date: "", notes: "", price: 1800, status: "booked", appt: { date: "2026-12-09", time: "14:00", duration: 2 }, createdAt: "2026-11-30T12:00" },
-  { id: 1021, customer: "Ayşe B.", email: "ayse@example.com", phone: "05XX XXX XX XX", type: "flash", flashId: 3, design: "Dagger", size: "medium", placement: "leg", style: "bw", date: "", notes: "", price: 2000, status: "completed", appt: { date: "2026-10-21", time: "13:00", duration: 2 }, createdAt: "2026-10-14T09:00" },
-  { id: 1015, customer: "Deniz O.", email: "deniz@example.com", phone: "05XX XXX XX XX", type: "custom", design: "Back piece", size: "large", placement: "back", style: "color", date: "", notes: "", status: "cancelled", reason: "Date didn't fit", createdAt: "2026-10-03T16:30" }
-];
-
-const DEMO_THREADS = [
-  { id: "alex@example.com", customerEmail: "alex@example.com", customerName: "Alex", unreadAdmin: true, unreadCustomer: false,
-    messages: [{ from: "customer", text: "Hi!!!!!", at: "2026-12-05T21:10" }] },
-  { id: "roberto@example.com", customerEmail: "roberto@example.com", customerName: "Roberto Carlos", unreadAdmin: false, unreadCustomer: false,
-    messages: [{ from: "customer", text: "Randevu alabilir miyim", at: "2026-12-04T15:00" }, { from: "admin", text: "Tabii, Book now'dan talep gönderebilirsin.", at: "2026-12-04T15:20" }] },
-  { id: "selin@example.com", customerEmail: "selin@example.com", customerName: "Selin T.", unreadAdmin: true, unreadCustomer: false,
-    messages: [{ from: "customer", text: "Can this one be done in color?", at: "2026-12-06T09:30", flashId: 1, flashName: "Crescent Moon" }] }
-];
-
-// ---------- localStorage'a kendini kaydeden state ----------
-// useState gibi çalışır, ek olarak her değişiklikte değeri kaydeder.
-function useSavedState(key, initial) {
-  const [value, setValue] = useState(() => {
-    try {
-      const saved = localStorage.getItem(key);
-      return saved ? JSON.parse(saved) : initial;
-    } catch { return initial; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(value)); }
-    catch { /* tarayıcı hafızası dolarsa (çok büyük görsel) sessizce geç */ }
-  }, [key, value]);
-  return [value, setValue];
+// Bir hata olursa kullanıcıya backend'in mesajını göster
+function showError(e) {
+  window.alert(e.message || "Something went wrong");
 }
 
 const DataContext = createContext(null);
 
 export function DataProvider({ children }) {
-  const [flashes, setFlashes] = useSavedState("flashes_v2", DEMO_FLASHES);
-  const [orders, setOrders] = useSavedState("orders_v2", DEMO_ORDERS);
-  const [threads, setThreads] = useSavedState("threads_v2", DEMO_THREADS);
-  const [work, setWork] = useSavedState("work_v2", DEMO_WORK);
-  const [content, setContentState] = useSavedState("content_v2", { en: {}, tr: {} });
+  const { user } = useAuth();
+  const [flashes, setFlashes] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [threads, setThreads] = useState([]);
+  const [work, setWork] = useState([]);
+  const [content, setContentState] = useState({ en: {}, tr: {}, all: {} });
 
-  const nextId = (list) => list.reduce((max, x) => Math.max(max, x.id), 1000) + 1;
+  const isAdmin = user?.role === "admin";
+
+  // ---------- Herkese açık veriler ----------
+  async function loadFlashes() { setFlashes(await api("/api/flashes")); }
+
+  useEffect(() => {
+    loadFlashes().catch(() => {});
+    api("/api/work").then(setWork).catch(() => {});
+    api("/api/content").then(setContentState).catch(() => {});
+  }, []);
+
+  // ---------- Giriş yapan kişiye özel veriler ----------
+  async function loadPrivate() {
+    if (!user) { setOrders([]); setThreads([]); return; }
+    if (isAdmin) {
+      const [o, th] = await Promise.all([api("/api/admin/orders"), api("/api/admin/messages")]);
+      setOrders(o.map(fixOrder));
+      setThreads(th);
+    } else {
+      const [o, th] = await Promise.all([api("/api/orders/my"), api("/api/messages/my")]);
+      setOrders(o.map(fixOrder));
+      setThreads([th]);
+    }
+  }
+
+  // Giriş/çıkış olunca yükle, sonra belirli aralıklarla yenile
+  useEffect(() => {
+    loadPrivate().catch(() => {});
+    if (!user) return;
+    const timer = setInterval(() => {
+      loadPrivate().catch(() => {});
+      loadFlashes().catch(() => {});
+    }, REFRESH_MS);
+    return () => clearInterval(timer);    // çıkış yapılınca zamanlayıcıyı durdur
+  }, [user]);
+
+  // Listede bir öğeyi yenisiyle değiştir
+  const replaceIn = (setList, item) => setList((list) => list.map((x) => (x.id === item.id ? item : x)));
 
   // ================= ÜRÜNLER (flash tasarımlar) =================
   const getFlash = (id) => flashes.find((f) => f.id === Number(id));
 
-  function addFlash({ name, img, stock }) {
-    setFlashes((list) => [{ id: nextId(list), name, img, stock: Number(stock), added: new Date().toISOString().slice(0, 10) }, ...list]);
+  async function addFlash({ name, img, stock }) {
+    try {
+      const created = await api("/api/admin/flashes", { method: "POST", body: { name, img, stock: Number(stock) } });
+      setFlashes((list) => [created, ...list]);
+    } catch (e) { showError(e); }
   }
 
-  // Stok adedini değiştir (−1 / +1). Adet 0'ın altına inemez.
-  function changeStock(id, delta) {
-    setFlashes((list) => list.map((f) => (f.id === id ? { ...f, stock: Math.max(0, f.stock + delta) } : f)));
+  // Stok adedini değiştir (−1 / +1). Backend 0'ın altına inmesine izin vermez.
+  async function changeStock(id, delta) {
+    try {
+      replaceIn(setFlashes, await api(`/api/admin/flashes/${id}/stock`, { method: "PATCH", body: { delta } }));
+    } catch (e) { showError(e); }
   }
 
-  function removeFlash(id) {
-    setFlashes((list) => list.filter((f) => f.id !== id));
+  // Siparişi ya da sorusu olan ürün silinemez (backend engeller)
+  async function removeFlash(id) {
+    try {
+      await api(`/api/admin/flashes/${id}`, { method: "DELETE" });
+      setFlashes((list) => list.filter((f) => f.id !== id));
+    } catch (e) { showError(e); }
   }
 
   // ================= SİPARİŞLER =================
   const getOrder = (id) => orders.find((o) => o.id === Number(id));
   const ordersOf = (email) => orders.filter((o) => o.email === email);
 
-  function createOrder(data) {
-    const order = { id: nextId(orders), status: "waiting", createdAt: new Date().toISOString().slice(0, 16), ...data };
-    setOrders((list) => [order, ...list]);
-    return order;
+  // Müşteri sipariş verir. Hata olursa sayfa göstersin diye fırlatıyoruz.
+  async function createOrder(data) {
+    const created = await api("/api/orders", {
+      method: "POST",
+      body: {
+        customerName: data.customer,
+        phone: data.phone,
+        type: data.type,
+        flashId: data.flashId,
+        idea: data.idea,
+        refImage: data.refImage,
+        size: data.size,
+        placement: data.placement,
+        style: data.style,
+        date: data.date || null,
+        notes: data.notes
+      }
+    });
+    setOrders((list) => [fixOrder(created), ...list]);
+    return created;
   }
 
-  function updateOrder(id, changes) {
-    const before = getOrder(id);
-    setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...changes } : o)));
-    // Randevu onaylanınca flash'ın stoğu 1 azalır
-    if (changes.status === "booked" && before && before.type === "flash") changeStock(before.flashId, -1);
+  // Sayfalar "durumu şu yap" diyor; burada doğru backend adresine çeviriyoruz
+  async function updateOrder(id, changes) {
+    let path, body;
+    switch (changes.status) {
+      case "price_sent":   // admin fiyat gönderdi
+        path = `/api/admin/orders/${id}/price`;
+        body = { price: changes.price, note: changes.priceNote };
+        break;
+      case "whatsapp":     // müşteri fiyatı kabul etti
+        path = `/api/orders/${id}/accept`;
+        break;
+      case "booked":       // admin randevuyu takvime ekledi
+        path = `/api/admin/orders/${id}/book`;
+        body = changes.appt;
+        break;
+      case "completed":    // dövme yapıldı
+        path = `/api/admin/orders/${id}/complete`;
+        break;
+      case "cancelled":    // müşteri reddetti ya da admin iptal etti
+        path = isAdmin ? `/api/admin/orders/${id}/cancel` : `/api/orders/${id}/decline`;
+        body = isAdmin ? { reason: changes.reason } : undefined;
+        break;
+      default:
+        return;
+    }
+    try {
+      replaceIn(setOrders, fixOrder(await api(path, { method: "PATCH", body })));
+      // Randevu verilince flash stoğu backend'de 1 azaldı; listeyi yenile
+      if (changes.status === "booked") await loadFlashes();
+    } catch (e) { showError(e); }
   }
 
   // ================= MESAJLAR (ürün soruları dahil) =================
   // Her müşterinin admin'le tek bir konuşması (thread) var; kimliği e-postası.
-  function sendMessage({ customerEmail, customerName, from, text, flashId, flashName }) {
-    const msg = { from, text, at: new Date().toISOString().slice(0, 16), ...(flashId ? { flashId, flashName } : {}) };
-    setThreads((list) => {
-      const exists = list.find((th) => th.id === customerEmail);
-      if (!exists) {
-        return [{ id: customerEmail, customerEmail, customerName, messages: [msg], unreadAdmin: from === "customer", unreadCustomer: from === "admin" }, ...list];
+  async function sendMessage({ customerEmail, from, text, flashId }) {
+    try {
+      if (from === "customer") {
+        const th = await api("/api/messages", { method: "POST", body: { text, flashId: flashId || null } });
+        setThreads([th]);
+      } else {
+        const current = threads.find((th) => th.customerEmail === customerEmail);
+        if (!current) return;
+        const th = await api(`/api/admin/messages/${current.customerId}`, { method: "POST", body: { text } });
+        // Yeni mesaj gelen konuşma listenin en üstüne çıksın
+        setThreads((list) => [th, ...list.filter((x) => x.id !== th.id)]);
       }
-      // Yeni mesaj gelen konuşma listenin en üstüne çıksın
-      const updated = { ...exists, messages: [...exists.messages, msg], unreadAdmin: from === "customer" ? true : exists.unreadAdmin, unreadCustomer: from === "admin" ? true : exists.unreadCustomer };
-      return [updated, ...list.filter((th) => th.id !== customerEmail)];
-    });
+    } catch (e) { showError(e); }
   }
 
-  // Konuşma açılınca okundu say
+  // Konuşma açılınca okundu say (ekranda hemen, backend'de arkadan)
   function markRead(threadId, who) {
-    setThreads((list) => list.map((th) => (th.id === threadId ? { ...th, [who === "admin" ? "unreadAdmin" : "unreadCustomer"]: false } : th)));
+    const th = threads.find((x) => x.id === threadId);
+    if (!th) return;
+    setThreads((list) => list.map((x) => (x.id === threadId ? { ...x, [who === "admin" ? "unreadAdmin" : "unreadCustomer"]: false } : x)));
+    const path = who === "admin" ? `/api/admin/messages/${th.customerId}/read` : "/api/messages/my/read";
+    api(path, { method: "PATCH" }).catch(() => {});
   }
 
   // ================= MY WORK FOTOĞRAFLARI =================
-  function addWork(src) { setWork((list) => [{ id: Date.now(), src }, ...list]); }
-  function removeWork(id) { setWork((list) => list.filter((w) => w.id !== id)); }
+  async function addWork(src) {
+    try {
+      const created = await api("/api/admin/work", { method: "POST", body: { src } });
+      setWork((list) => [created, ...list]);
+    } catch (e) { showError(e); }
+  }
+
+  async function removeWork(id) {
+    try {
+      await api(`/api/admin/work/${id}`, { method: "DELETE" });
+      setWork((list) => list.filter((w) => w.id !== id));
+    } catch (e) { showError(e); }
+  }
 
   // ================= ADMİN'İN DÜZENLEDİĞİ YAZILAR =================
-  function setContent(lang, key, value) {
-    setContentState((c) => ({ ...c, [lang]: { ...c[lang], [key]: value } }));
+  // lang: "en", "tr" ya da "all" (iki dilde de aynı olanlar: telefon, e-posta, fotoğraf)
+  async function setContent(lang, key, value) {
+    try {
+      setContentState(await api("/api/admin/content", { method: "PUT", body: { lang, key, value } }));
+    } catch (e) { showError(e); }
   }
 
   const value = {
